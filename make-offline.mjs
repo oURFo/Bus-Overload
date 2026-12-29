@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+const here=path.dirname(fileURLToPath(import.meta.url));
+const root=path.join(here,'dist');
+let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const css=fs.readFileSync(path.join(root,'style.css'),'utf8');
+const js=fs.readFileSync(path.join(root,'game.js'),'utf8');
+if (/<\/script/i.test(js) || /<\/style/i.test(css)) throw new Error('Cannot safely inline raw closing tag.');
+const cssTag='<link rel="stylesheet" href="./style.css">';
+const scriptTag='<script type="module" src="./game.js"></script>';
+if(!html.includes(cssTag)||!html.includes(scriptTag)) throw new Error('Expected entry tags not found.');
+html=html.replace(cssTag,()=>'<style>\n'+css+'\n</style>').replace(scriptTag,()=>'<script type="module">\n'+js+'\n</script>');
+fs.writeFileSync(path.join(here,'play.html'),html);
+console.log('Created play.html');

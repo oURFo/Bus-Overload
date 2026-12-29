@@ -1,0 +1,20 @@
+{
+  "name": "bus-overload",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "esbuild src/game.js --bundle --format=esm --outfile=dist/game.js --minify",
+    "check": "node --check src/game.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.17.3",
+    "esbuild": "0.24.2",
+    "three": "0.170.0"
+  },
+  "private": true
+}
