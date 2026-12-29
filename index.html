@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>公車塞塞樂 · Bus Overload</title><meta name="description" content="把最多乘客塞上公車的 3D 物理遊戲。">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="game">
+  <div id="scene" aria-label="3D 公車遊戲場景"></div>
+  <header>
+    <div class="brand"><div class="brand-logo">B<span>!</span></div><div><h1>公車塞塞樂</h1><p>BUS OVERLOAD <span>·</span> 測試版 0.1</p></div></div>
+    <div class="top-actions"><button id="help" class="small" title="操作教學" aria-label="操作教學">? <span>教學</span></button><button id="restart" class="small" title="重新開始">↻ <span>重來</span></button></div>
+  </header>
+  <div id="statusbar">
+    <span class="stage" id="stage">公車進站中</span><span class="route">01 中央站 <span>··········</span> 02 山林公園站</span>
+  </div>
+  <aside class="left">
+    <div class="count-panel panel">
+      <div class="eyebrow"><span class="live-dot"></span> 車上乘客</div>
+      <div class="number"><span id="count">0</span><small>人</small></div>
+      <div class="capacity"><span id="rate">0%</span><span>座位 20 席</span></div>
+      <div class="meter"><i id="meter"></i><b></b></div>
+      <div class="breakdown"><div><span>車廂內</span><strong id="insideCount">0</strong></div><div><span>車頂上</span><strong id="roofCount">0</strong></div></div>
+    </div>
+    <div class="wait-panel panel"><div class="infinity">∞</div><div><strong>候車乘客 <b id="waitingCount">14</b> 人</strong><span>持續補充，拖曳上車</span></div></div>
+    <div class="tip panel" id="tip"><b>玩法</b><p>拖住乘客，移到開啟的車門或車窗。可用車廂透視整理人群。</p></div>
+  </aside>
+  <aside id="touchPanel" class="right panel">
+    <div class="section-title">視角 <span>3D</span></div>
+    <div class="grid views">
+      <button class="active" data-view="iso">立體</button><button data-view="top">俯視</button>
+      <button data-view="right">車門側</button><button data-view="left">另一側</button>
+      <button data-view="front">車頭</button><button data-view="back">車尾</button>
+    </div>
+    <div class="line"></div>
+    <div class="section-title">車身控制</div>
+    <button id="roof" class="toggle roof"><span class="btn-icon">▱</span><div><b>車廂透視</b><small id="roofLabel">頂棚正常顯示</small></div><span class="switch"><i></i></span></button>
+    <div class="grid doors">
+      <div class="open-doors">前門・後門　常開</div>
+      <button id="windows0"><span>車門側車窗</span><b>關閉</b></button><button id="windows1"><span>另一側車窗</span><b>關閉</b></button>
+    </div>
+    <div class="sub">可點擊場景中的車窗單獨開關。</div>
+    <div class="line"></div>
+    <div class="section-title">抓取高度 <span id="heightVal">—</span></div>
+    <input id="height" type="range" min="0.78" max="7" step="0.05" value="1.45" aria-label="抓取高度">
+    <div class="range-label"><span>地面</span><span>車頂</span></div>
+    <div class="sub">抓住乘客後，滾輪或滑桿調整高度。</div>
+  </aside>
+  <nav id="touchBar" aria-label="觸控操作">
+    <button id="touchMenu" aria-expanded="false" aria-controls="touchPanel">視角・車窗</button>
+    <button id="touchRoof" aria-pressed="false">透視</button>
+    <div id="touchGrab">
+      <button data-lift="1">↑ 升高</button><button data-lift="-1">↓ 降低</button>
+      <output id="touchHeight"></output><button id="touchTilt">轉橫向</button>
+    </div>
+  </nav>
+  <div id="centerMessage" class="center-message" hidden></div>
+  <div id="hint" class="hint"><span>🖱 左鍵拖曳乘客</span><span>右鍵旋轉</span><span>滾輪縮放／抓取高度</span><span><kbd>R</kbd> 透視</span></div>
+  <footer class="panel bottom">
+    <div class="run-info"><div id="runTitle">中央站</div><div id="runText">準備上車！</div></div>
+    <div class="journey" id="journey"><span id="journeyProgress"></span></div>
+    <div id="departureText">整理好車廂，再開始挑戰。</div>
+    <button id="depart" disabled>發車！<span>▶</span></button>
+  </footer>
+  <section id="lesson" class="panel" aria-label="操作教學" hidden>
+    <div class="lesson-head"><b id="lessonStep"></b><button id="skipLesson">跳過</button></div>
+    <div aria-live="polite"><strong id="lessonTitle"></strong><p id="lessonText"></p></div>
+    <button id="beginLesson">開始練習</button>
+  </section>
+  <div id="lessonRing" aria-hidden="true" hidden></div>
+  <div id="toast" role="status"></div>
+  <div id="modal" class="modal" hidden><div class="modal-card panel" role="dialog" aria-modal="true"><button id="closeModal" aria-label="關閉" class="close">×</button><div id="modalContent"></div></div></div>
+</main>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
