@@ -122,7 +122,7 @@ function createBus(){
  return seatPositions;
 }
 function createPerson(x,y,z,{seated=false,queue=false,initial=false,active=true}={}){
- const size=.94+rnd()*.1,r=(seated ? .235 : .25)*size,hh=(seated ? .325 : .65)*size;
+ const size=.94+rnd()*.1,r=(seated ? .235 : initial ? .205 : .25)*size,hh=(seated ? .56 : .9)*size-r;
  // Spawn relative to the supporting surface, including individual height variation.
  y+=hh+r+.015;
  const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,y,z).setLinearDamping(.65).setAngularDamping(3).setCcdEnabled(true).setCanSleep(true));
@@ -270,13 +270,18 @@ function setup(){
  passengers=[];busColliders=new Set();peopleByCollider=new Map();wheels=[];roofMeshes=[];clickables=[];windows=[[],[]];held=null;seed=1651;phase='intro';phaseTime=0;departure=0;arrived=0;drivingSet.clear();roofHidden=false;lastCounts={inside:0,roof:0,total:0};
  colliderBox(0,-.12,0,200,.24,60,{busPart:false,friction:1});environment();let seats=createBus();
  for(let [x,z] of seats)createPerson(x,1.13,z,{seated:true,initial:true,active:false});
- for(const x of [-1.5,-.5,.5,1.5])createPerson(x,FLOOR,0,{initial:true,active:false});
+ // Ten stand in the aisle, eighteen behind the seats and twelve by the front door.
+ const stand=(x,z)=>createPerson(x,FLOOR,z,{initial:true,active:false});
+ for(let i=0;i<10;i++)stand(-1.95+i*.435,0);
+ for(const x of [-3.35,-2.89,-2.43,2.42,2.86]){
+  for(let j=0;j<6;j++)stand(x,-1.095+j*.445);
+ }
  for(let i=0;i<WAITING;i++){
   const {x,z}=waitingSpot(i);
   createPerson(x,0,z,{queue:true});
  }
  refillClock=0;bus.position.x=-21;
- setView('iso');updateControls();UI.depart.disabled=true;UI.progress.style.width='0%';UI.stage.textContent='公車進站中';UI.runTitle.textContent='中央站';UI.runText.textContent='公車正在抵達';UI.departure.textContent='等待公車停靠。';UI.depart.innerHTML='發車！<span>▶</span>';UI.msg.hidden=false;UI.msg.innerHTML='公車進站中<small>20 人坐滿，另有 4 人站立</small>';UI.modal.hidden=true;UI.tip.innerHTML='<b>玩法</b><p>拖住候車乘客，從車門或車窗送進車廂，再用透視整理人群。</p>';runOrigin=performance.now();updateHUD();
+ setView('iso');updateControls();UI.depart.disabled=true;UI.progress.style.width='0%';UI.stage.textContent='公車進站中';UI.runTitle.textContent='中央站';UI.runText.textContent='公車正在抵達';UI.departure.textContent='等待公車停靠。';UI.depart.innerHTML='發車！<span>▶</span>';UI.msg.hidden=false;UI.msg.innerHTML='公車進站中<small>20 人坐滿，另有 40 人站立</small>';UI.modal.hidden=true;UI.tip.innerHTML='<b>玩法</b><p>拖住候車乘客，從車門或車窗送進車廂，再用透視整理人群。</p>';runOrigin=performance.now();updateHUD();
 }
 function setOpening(item,open){if(!item)return;item.open=open;item.collider.setEnabled(!open);item.mesh.visible=!open;if(item.frame)item.frame.visible=!open}
 function nearOpening(item){if(!item)return false;let pos=item.mesh.position,sx=item.mesh.geometry.parameters.width/2,sy=item.mesh.geometry.parameters.height/2;
@@ -949,7 +954,7 @@ function showLesson(n){
  stage=n;
  const touch=mobile.matches;
  const steps=[
-  ['多載一位乘客','車上已有 20 人坐著、4 人站著。試著再塞一人，讓他平安抵達下一站。'],
+  ['多載一位乘客','車上已有 20 人坐著、40 人站著。試著再塞一人，讓他平安抵達下一站。'],
   ['抓住候車乘客',touch?'用一根手指按住黃圈裡的人，先別放開。':'用滑鼠左鍵按住黃圈裡的人，先別放開。'],
   ['從車門拖進去','拖到黃圈，等乘客進到車內再放手。前後門都能進。'],
   ['看看車廂裡面',touch?'上車成功！點下方「透視」，看看走道還有多少空間。':'上車成功！按 R 或點「車廂透視」，看看走道還有多少空間。'],
@@ -1013,7 +1018,7 @@ function help(){
  rows.push(['門窗與走道','前後門常開。打開車窗後可橫放乘客送入。'+(touch?'點「透視」':'按 R')+'可整理走道，頂棚仍會擋人。'],
  ['單手抓握','車內只能抓黃色門框握把和椅背，車頂只能抓冷氣機和管道。每次只能用一隻手抓一處，承受全部負荷。每人同時只能被一人抓住，拉力會沿人鏈傳遞。每張椅背限 1 人直接抓握。每扇門框、每台冷氣和每條管道各限 '+MAX_HOLDERS+' 人直接抓握。同一物件合計最多承受 '+LIMIT_PER_GRIP+' 人份的最大甩力。'],['車頂與山路','先從車外把人升到 5 公尺以上，再移到車頂，放在冷氣機之間。抓力不足會被甩向彎道外側，到站人數越多越好。']);
  const canPractice=phase==='load';
- showModal('<h2>操作教學</h2><p>開局 24 人（120%），每多載一人增加 5 個百分點。</p>'+
+ showModal('<h2>操作教學</h2><p>開局 60 人（300%），每多載一人增加 5 個百分點。</p>'+
   (canPractice?'<button class="primary" id="practice">跟著練習上車</button>':'')+
   '<div class="manual">'+rows.map(([title,body])=>'<h3>'+title+'</h3><p>'+body+'</p>').join('')+'</div><button class="secondary" id="gotIt">返回遊戲</button>');
  if(canPractice)$('#practice').onclick=beginLesson;
@@ -1084,7 +1089,7 @@ function frame(now){
  if(phase==='intro'){
  let t=clamp(phaseTime/1.55,0,1);bus.position.x=-21*(1-t)**2;
  if(phaseTime<1.55)for(let wheel of wheels)wheel.rotation.z-=dt*6;
- else {UI.stage.textContent='乘客自動上車';UI.msg.innerHTML='乘客上車中<small>初始載客量 120%</small>';let n=Math.floor((phaseTime-1.55)*34);let inits=passengers.filter(p=>p.initial);for(let i=0;i<Math.min(n,inits.length);i++){if(!inits[i].active)activatePerson(inits[i])}if(phaseTime>2.95){phase='load';phaseTime=0;UI.stage.textContent='自由塞人階段';UI.msg.hidden=true;UI.depart.disabled=false;updateControls();if(!seenGuide)showLesson(0);else toast(mobile.matches?'單指拖人 · 滑空白處旋轉 · 雙指縮放':'開始！從開啟的車門拖入乘客');}}
+ else {UI.stage.textContent='乘客自動上車';UI.msg.innerHTML='乘客上車中<small>初始載客量 300%</small>';let n=Math.floor((phaseTime-1.55)*50);let inits=passengers.filter(p=>p.initial);for(let i=0;i<Math.min(n,inits.length);i++){if(!inits[i].active)activatePerson(inits[i])}if(phaseTime>2.95){phase='load';phaseTime=0;UI.stage.textContent='自由塞人階段';UI.msg.hidden=true;UI.depart.disabled=false;updateControls();if(!seenGuide)showLesson(0);else toast(mobile.matches?'單指拖人 · 滑空白處旋轉 · 雙指縮放':'開始！從開啟的車門拖入乘客');}}
  }
  while(accumulator>=1/60){if(phase!=='result')physicsStep();accumulator-=1/60}
  if(phase==='load'){refillClock+=dt;if(refillClock>.25){refillClock=0;refill()}}
