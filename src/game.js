@@ -258,44 +258,7 @@ function regainBalance(p){
  const a=p.body.angvel();
  p.body.setAngvel({x:a.x*.35+axis.x,y:a.y*.92,z:a.z*.35+axis.z},true);
 }
-const fillButton=$('#fillTest');
-let settling=0;
-function fillTest(){
- if(phase!=='load'||held||settling)return;
- touchMenu(false);endLesson(false);
- if(roofHidden)toggleRoof();
- let available=LIMIT-passengers.filter(p=>p.active).length;
- const added=[];
- // Check upright clearance against the live world and the new bodies, which
- // Rapier's spatial queries won't see until the next simulation step.
- const shape=new RAPIER.Capsule(.675,.265);
- function place(x,y,z){
-  if(available<=0||added.some(p=>Math.hypot(p.x-x,p.z-z)<.54&&Math.abs(p.y-y)<1.9))return;
-  if(world.intersectionWithShape({x,y:y+.95,z},{x:0,y:0,z:0,w:1},shape))return;
-  const p=createPerson(x,y,z);
-  p.group.position.copy(p.origin);
-  added.push({x,y,z});available--;
- }
- for(let i=-6;i<=6;i++)place(i*.555,FLOOR,0);
- for(const side of [-1,1])for(const x of [2.775,3.33]){
-  for(const z of [-1.1,-.55,.55,1.1])place(x*side,FLOOR,z);
- }
- const deck=ROOF+.24;
- for(const side of [-1,1]){
-  for(const x of [2.68,3.32])for(let j=-2;j<=2;j++)place(side*x,deck,j*.56);
-  for(const x of [1.4,2])for(const z of [-.56,0,.56])place(side*x,deck+.68,z);
-  for(const x of [-1.12,-.56,0,.56,1.12])place(x,deck+.44,side*1.17);
-  for(const x of [-1.84,1.84])place(x,deck,side*1.13);
- }
- for(const x of [-.62,0,.62])for(const z of [-.6,0,.6])place(x,deck,z);
- if(!added.length){toast('沒有可補的空位');return}
- settling=12;
- fillButton.disabled=UI.depart.disabled=true;
- toast('已補入 '+added.length+' 人，站穩後即可發車');
-}
-fillButton.onclick=fillTest;
 function setup(){
- settling=0;
  camera.fov=42;camera.updateProjectionMatrix();
  if(ride){scene.remove(ride,mountain);ride=null}
  endLesson(false);
@@ -307,12 +270,13 @@ function setup(){
  passengers=[];busColliders=new Set();peopleByCollider=new Map();wheels=[];roofMeshes=[];clickables=[];windows=[[],[]];held=null;seed=1651;phase='intro';phaseTime=0;departure=0;arrived=0;drivingSet.clear();roofHidden=false;lastCounts={inside:0,roof:0,total:0};
  colliderBox(0,-.12,0,200,.24,60,{busPart:false,friction:1});environment();let seats=createBus();
  for(let [x,z] of seats)createPerson(x,1.13,z,{seated:true,initial:true,active:false});
+ for(const x of [-1.5,-.5,.5,1.5])createPerson(x,FLOOR,0,{initial:true,active:false});
  for(let i=0;i<WAITING;i++){
   const {x,z}=waitingSpot(i);
   createPerson(x,0,z,{queue:true});
  }
  refillClock=0;bus.position.x=-21;
- setView('iso');updateControls();UI.depart.disabled=true;UI.progress.style.width='0%';UI.stage.textContent='公車進站中';UI.runTitle.textContent='中央站';UI.runText.textContent='公車正在抵達';UI.departure.textContent='等待公車停靠。';UI.depart.innerHTML='發車！<span>▶</span>';UI.msg.hidden=false;UI.msg.innerHTML='公車進站中<small>全車 20 席自動坐滿</small>';UI.modal.hidden=true;UI.tip.innerHTML='<b>玩法</b><p>拖住候車乘客，從車門或車窗送進車廂，再用透視整理人群。</p>';runOrigin=performance.now();updateHUD();
+ setView('iso');updateControls();UI.depart.disabled=true;UI.progress.style.width='0%';UI.stage.textContent='公車進站中';UI.runTitle.textContent='中央站';UI.runText.textContent='公車正在抵達';UI.departure.textContent='等待公車停靠。';UI.depart.innerHTML='發車！<span>▶</span>';UI.msg.hidden=false;UI.msg.innerHTML='公車進站中<small>20 人坐滿，另有 4 人站立</small>';UI.modal.hidden=true;UI.tip.innerHTML='<b>玩法</b><p>拖住候車乘客，從車門或車窗送進車廂，再用透視整理人群。</p>';runOrigin=performance.now();updateHUD();
 }
 function setOpening(item,open){if(!item)return;item.open=open;item.collider.setEnabled(!open);item.mesh.visible=!open;if(item.frame)item.frame.visible=!open}
 function nearOpening(item){if(!item)return false;let pos=item.mesh.position,sx=item.mesh.geometry.parameters.width/2,sy=item.mesh.geometry.parameters.height/2;
@@ -323,7 +287,6 @@ function toggleRoof(){if(phase==='intro')return;roofHidden=!roofHidden;if(stage=
  // Rendering only. Roof colliders are never toggled.
  updateControls();toast(roofHidden?'車廂透視：頂棚碰撞仍然存在':'已恢復頂棚顯示');}
 function updateControls(){
- fillButton.disabled=phase!=='load'||!!settling;
  $('#touchRoof').setAttribute('aria-pressed',String(roofHidden));
  $('#touchRoof').textContent=roofHidden?'復原頂棚':'透視';
  $('#touchRoof').disabled=phase==='intro';
@@ -340,6 +303,7 @@ function touchMenu(open){
 }
 function setView(type){
  selectedView=type;
+ if(held)held.cameraShift=0;
  touchMenu(false);
  const target=V(0,1.3,1.25),positions={iso:phase==='drive'?V(15,10,14):V(8,12,19),top:V(0,20,.01),right:V(0,7,18),left:V(0,7,-18),front:V(17,8,0),back:V(-17,8,0)};
  controls.target.copy(target);camera.position.copy(positions[type]);if(mobile.matches){
@@ -348,7 +312,7 @@ function setView(type){
   const distance=Math.max(innerHeight/innerWidth*13.4,innerWidth>innerHeight?17:15);
   target.z=2.15;
   camera.position.copy(offset.setLength(distance)).add(target);
- }controls.update();document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===type))
+ }controls.update();if(held)heightChange(held.height);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===type))
 }
 function toast(t){UI.toast.textContent=t;UI.toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>UI.toast.classList.remove('show'),2300)}
 let pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),plane=new THREE.Plane(V(0,1,0),0),hit=V(),press=null,grabMarker;
@@ -364,11 +328,13 @@ function startGrab(p,e){if(phase!=='load'||!p.active||p.dropped)return;
  }
  complain(p,'grab');p.grabbed=true;p.queue=false;p.balance=false;p.body.lockRotations(false,true);p.body.wakeUp();let t=currentPos(p);
  let inside=inCabin(t);let y=inside?t.y:onTop(t)?t.y:Math.max(H,t.y);
+ y=Math.min(y,Number(UI.height.max));
  let at=pointerTarget(y)||t.clone();held={id:e.pointerId,p,tilt:false,target:V(t.x,y,t.z),offset:V(t.x-at.x,0,t.z-at.z),height:y,pointer:{x:e.clientX,y:e.clientY},lastVelocity:V(),lastMove:performance.now()};
  $('#game').classList.add('grabbing');
  $('#touchHeight').textContent=y.toFixed(2)+' m';
  $('#touchTilt').textContent='轉橫向';
- controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);renderer.domElement.style.cursor='grabbing';UI.height.value=clamp(y,.78,7);UI.heightVal.textContent=y.toFixed(2)+' m';UI.height.disabled=false;
+ if(y>5)heightChange(y);
+ controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);renderer.domElement.style.cursor='grabbing';UI.height.value=clamp(y,.78,Number(UI.height.max));UI.heightVal.textContent=y.toFixed(2)+' m';UI.height.disabled=false;
  grabMarker.visible=true;UI.tip.innerHTML='<b>已抓住乘客</b><p>拖曳調整位置。滾輪／W S 升降，Q 切換橫向；快速拖動後放開可投擲。</p>';
 }
 function pointerDown(e){
@@ -401,8 +367,18 @@ function moveHeld(e){if(!held||e.pointerId!==held.id)return;setPointer(e);held.p
  let at=pointerTarget(held.height);if(at){let newTarget=at.add(held.offset);newTarget.y=held.height;newTarget.x=clamp(newTarget.x,-13,13);newTarget.z=clamp(newTarget.z,-7.5,10);
  let dt=clamp((performance.now()-held.lastMove)/1000,.012,.15);held.lastVelocity.copy(newTarget.clone().sub(held.target).divideScalar(dt)).clampLength(0,14);held.lastMove=performance.now();held.target.copy(newTarget);}
 }
+// Keep the drag plane below the camera even when lifting above the bus.
+function followLift(y){
+ const shift=Math.max(0,y-5);
+ const delta=shift-(held.cameraShift||0);
+ camera.position.y+=delta;
+ controls.target.y+=delta;
+ camera.updateMatrixWorld();
+ held.cameraShift=shift;
+}
 function heightChange(y){
- if(!held)return;let old=held.height;held.height=clamp(y,.76,7);
+ if(!held)return;held.height=clamp(y,.76,Number(UI.height.max));
+ followLift(held.height);
  const fake={clientX:held.pointer.x,clientY:held.pointer.y};setPointer(fake);
  let at=pointerTarget(held.height);if(at){held.offset.x=held.target.x-at.x;held.offset.z=held.target.z-at.z}
  held.target.y=held.height;$('#touchHeight').textContent=held.height.toFixed(2)+' m';UI.height.value=held.height;UI.heightVal.textContent=held.height.toFixed(2)+' m';
@@ -411,6 +387,7 @@ function release(e,throwIt=true){
  if(!held||(e&&e.pointerId!==held.id))return;
  stopLift();
  $('#game').classList.remove('grabbing');
+ followLift(0);
  const id=held.id;let {p,lastVelocity,lastMove}=held;
  p.rest=20;p.grabbed=false;if(p===trainee)p.releasedAt=performance.now();let t=currentPos(p);let v=p.body.linvel();let out=V(v.x,v.y,v.z);
  if(throwIt&&performance.now()-lastMove<120){out.lerp(lastVelocity,.24).clampLength(0,9)}
@@ -689,7 +666,6 @@ function physicsStep(){
  // Hide roof riders from selection and view in cabin mode ONLY, not physics.
  p.group.visible=p.active&&!(roofHidden&&onTop(t));
  }
- if(settling&&!--settling){updateControls();updateHUD()}
  if(phase==='drive')for(const p of drivingSet)poseGrip(p);
  if(held){let t=currentPos(held.p);grabMarker.position.set(t.x,Math.max(.03,t.y-held.p.hh-held.p.r-.02),t.z);grabMarker.scale.setScalar(1.06+Math.sin(performance.now()*.009)*.08)}
 }
@@ -717,10 +693,9 @@ function updateHUD(){let counts=phase==='intro'?{inside:passengers.filter(p=>p.a
  UI.roofCount.previousElementSibling.textContent=(phase==='drive'||phase==='result')?'車頂及懸掛':'車頂上';
  lastCounts=counts;UI.count.textContent=counts.total;UI.inside.textContent=counts.inside;UI.roofCount.textContent=counts.roof;let pct=Math.round(counts.total/CAPACITY*100);UI.rate.textContent=pct+'%';UI.meter.style.width=Math.min(pct,100)+'%';UI.meter.style.background=pct>100?'#fbc951':'#42d9ba';
  UI.waiting.textContent=passengers.filter(p=>p.queue&&p.active).length;
- if(phase==='load'){UI.depart.disabled=!!settling||counts.total===0;UI.runText.textContent='車門／車窗上車中';UI.departure.textContent=passengers.filter(p=>p.active).length>=LIMIT?'已達本次測試的實例保護上限。':'整理車廂，挑戰更高的到站人數。'}
+ if(phase==='load'){UI.depart.disabled=counts.total===0;UI.runText.textContent='車門／車窗上車中';UI.departure.textContent=passengers.filter(p=>p.active).length>=LIMIT?'已達本次測試的實例保護上限。':'整理車廂，挑戰更高的到站人數。'}
 }
 function depart(){
- if(settling)return;
  touchMenu(false);
  if(phase!=='load')return;if(held)release(null,false);let counts=supportedPassengers();if(!counts.total){toast('請至少讓一名乘客穩定上車');return}
  endLesson();
@@ -974,7 +949,7 @@ function showLesson(n){
  stage=n;
  const touch=mobile.matches;
  const steps=[
-  ['多載一位乘客','20 席都坐滿了。試著再塞一人，讓他平安抵達下一站。'],
+  ['多載一位乘客','車上已有 20 人坐著、4 人站著。試著再塞一人，讓他平安抵達下一站。'],
   ['抓住候車乘客',touch?'用一根手指按住黃圈裡的人，先別放開。':'用滑鼠左鍵按住黃圈裡的人，先別放開。'],
   ['從車門拖進去','拖到黃圈，等乘客進到車內再放手。前後門都能進。'],
   ['看看車廂裡面',touch?'上車成功！點下方「透視」，看看走道還有多少空間。':'上車成功！按 R 或點「車廂透視」，看看走道還有多少空間。'],
@@ -1038,7 +1013,7 @@ function help(){
  rows.push(['門窗與走道','前後門常開。打開車窗後可橫放乘客送入。'+(touch?'點「透視」':'按 R')+'可整理走道，頂棚仍會擋人。'],
  ['單手抓握','車內只能抓黃色門框握把和椅背，車頂只能抓冷氣機和管道。每次只能用一隻手抓一處，承受全部負荷。每人同時只能被一人抓住，拉力會沿人鏈傳遞。每張椅背限 1 人直接抓握。每扇門框、每台冷氣和每條管道各限 '+MAX_HOLDERS+' 人直接抓握。同一物件合計最多承受 '+LIMIT_PER_GRIP+' 人份的最大甩力。'],['車頂與山路','先從車外把人升到 5 公尺以上，再移到車頂，放在冷氣機之間。抓力不足會被甩向彎道外側，到站人數越多越好。']);
  const canPractice=phase==='load';
- showModal('<h2>操作教學</h2><p>20 席已滿，每多載一人增加 5%。</p>'+
+ showModal('<h2>操作教學</h2><p>開局 24 人（120%），每多載一人增加 5 個百分點。</p>'+
   (canPractice?'<button class="primary" id="practice">跟著練習上車</button>':'')+
   '<div class="manual">'+rows.map(([title,body])=>'<h3>'+title+'</h3><p>'+body+'</p>').join('')+'</div><button class="secondary" id="gotIt">返回遊戲</button>');
  if(canPractice)$('#practice').onclick=beginLesson;
@@ -1109,7 +1084,7 @@ function frame(now){
  if(phase==='intro'){
  let t=clamp(phaseTime/1.55,0,1);bus.position.x=-21*(1-t)**2;
  if(phaseTime<1.55)for(let wheel of wheels)wheel.rotation.z-=dt*6;
- else {UI.stage.textContent='乘客自動上車';UI.msg.innerHTML='乘客上車中<small>初始載客量 100%</small>';let n=Math.floor((phaseTime-1.55)*34);let inits=passengers.filter(p=>p.initial);for(let i=0;i<Math.min(n,inits.length);i++){if(!inits[i].active)activatePerson(inits[i])}if(phaseTime>2.95){phase='load';phaseTime=0;UI.stage.textContent='自由塞人階段';UI.msg.hidden=true;UI.depart.disabled=false;updateControls();if(!seenGuide)showLesson(0);else toast(mobile.matches?'單指拖人 · 滑空白處旋轉 · 雙指縮放':'開始！從開啟的車門拖入乘客');}}
+ else {UI.stage.textContent='乘客自動上車';UI.msg.innerHTML='乘客上車中<small>初始載客量 120%</small>';let n=Math.floor((phaseTime-1.55)*34);let inits=passengers.filter(p=>p.initial);for(let i=0;i<Math.min(n,inits.length);i++){if(!inits[i].active)activatePerson(inits[i])}if(phaseTime>2.95){phase='load';phaseTime=0;UI.stage.textContent='自由塞人階段';UI.msg.hidden=true;UI.depart.disabled=false;updateControls();if(!seenGuide)showLesson(0);else toast(mobile.matches?'單指拖人 · 滑空白處旋轉 · 雙指縮放':'開始！從開啟的車門拖入乘客');}}
  }
  while(accumulator>=1/60){if(phase!=='result')physicsStep();accumulator-=1/60}
  if(phase==='load'){refillClock+=dt;if(refillClock>.25){refillClock=0;refill()}}
