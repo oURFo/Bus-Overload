@@ -1,3 +1,4 @@
+import {GripSite,MAX_HOLDERS,dependsOn,resolveGrips,LIMIT_PER_GRIP} from './grips.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -40,6 +41,7 @@ function environment(){
  box(land,1.7,.19,6.01,11,.025,3,0xf2d990,{},false);for(let x=-3.5;x<7;x+=.7)box(land,x,.215,4.58,.37,.016,.13,0xf6efc9,{},false);
 }
 function createBus(){
+ handles.length=0;
  bus=new THREE.Group();scene.add(bus);
  const body=0xeec052,trim=0x245968,dark=0x263e46,glass=0x83c2d1,seat=0x348f91,metal=0x91a3a2;
  const length=2*HALF_X,width=2*HALF_Z;
@@ -53,6 +55,9 @@ function createBus(){
  const deck=ROOF+.24;
  // Two condenser housings and side ducts leave open pockets for riders.
  for(const x of [-1.7,1.7]){
+  const corners=[];
+  for(const side of [-1,1])corners.push([-.78,.78].map(z=>V(x+side*.59,deck+.68,z)));
+  handles.push(new GripSite('ac',corners,true));
   roofMeshes.push(physBox(bus,x,deck+.34,0,1.18,.68,1.62,0xe6eeed));
   for(const z of [-.39,.39]){
    roofMeshes.push(cyl(bus,x,deck+.695,z,.34,.34,.03,trim));
@@ -62,6 +67,7 @@ function createBus(){
    roofMeshes.push(box(bus,x,deck+.22+i*.11,side*.815,.91,.055,.02,trim));
  }
  for(const side of [-1,1]){
+  handles.push(new GripSite('duct',[[-1.32,1.32].map(x=>V(x,deck+.44,side*1.17))],true));
   roofMeshes.push(physBox(bus,0,deck+.22,side*1.17,2.7,.44,.29,trim));
   roofMeshes.push(box(bus,0,deck+.45,side*1.17,2.63,.035,.24,metal));
   const x=side*(HALF_X-.09);
@@ -80,6 +86,13 @@ function createBus(){
  for(const [a,b] of edges){const x=(a+b)/2,w=b-a;
  physBox(bus,a+.025,2.19,z,.085,2.98,.16,trim);
  if(side===0&&Math.abs(x)>2.28){
+  // Sliding rails share one door capacity, clear of the front and rear end panels.
+  const left=a===-HALF_X?a+.18:a+.0675;
+  const right=b===HALF_X?b-.18:b-.0175;
+  handles.push(new GripSite('door',[left,right].map(post=>[.92,3.16].map(y=>V(post,y,z-.08)))));
+  for(const post of [left,right]){
+   box(bus,post,2.04,z-.08,.055,2.24,.055,0xffcc43);
+  }
   physBox(bus,x,3.39,z,w,.34,.16,body);
   box(bus,x,FLOOR+.005,z-.07,w-.09,.015,.15,0xffcc43);
   continue;
@@ -98,6 +111,7 @@ function createBus(){
    physBox(bus,x,1.05,z,.58,.16,.49,seat);
    physBox(bus,x-.305,1.46,z,.12,.87,.49,seat);
    box(bus,x,.86,z,.16,.3,.16,metal);
+   handles.push(new GripSite('seat',[[V(x-.305,1.9,z-.21),V(x-.305,1.9,z+.21)]]));
    seatPositions.push([x+.055,z]);
   }
  }
@@ -115,6 +129,7 @@ function createPerson(x,y,z,{seated=false,queue=false,initial=false,active=true}
  const collider=world.createCollider(RAPIER.ColliderDesc.capsule(hh,r).setDensity(1.4).setFriction(.68).setRestitution(.025),body);
  const group=new THREE.Group();scene.add(group);const shirt=pick(palette),skin=pick(skins),hairColor=pick(hair),pants=pick([0x374b59,0x52626f,0x3f4b4c,0x534a43]);
  // Standing height 1.80 m before scaling. Shift the upper body down for seated hips.
+ const arms=[];
  const t=seated ? -.18 : .16;
  sphere(group,0,t,0,.27,shirt,[.79,1.43,.95]);
  sphere(group,0,t-.31,0,.21,pants,[.91,.68,1.08]);
@@ -126,7 +141,9 @@ function createPerson(x,y,z,{seated=false,queue=false,initial=false,active=true}
  for(const s of [-1,1]){
   const arm=cyl(group,.012,t-.04,s*(seated ? .212 : .263),.075,.09,.58,shirt,'y',8);
   arm.rotation.x=seated ? 0 : s*.14;
-  sphere(group,.035,t-.37,s*(seated ? .216 : .304),.078,skin);
+  const hand=sphere(group,.035,t-.37,s*(seated ? .216 : .304),.078,skin);
+  arms.push({arm,hand,origin:arm.position.clone(),rotation:arm.quaternion.clone(),
+   rest:hand.position.clone(),shoulder:V(.012,t+.25,s*.21)});
   if(seated){
    cyl(group,.18,-.47,s*.115,.094,.099,.38,pants,'x',8);
    cyl(group,.365,-.69,s*.115,.082,.09,.45,pants,'y',8);
@@ -138,7 +155,7 @@ function createPerson(x,y,z,{seated=false,queue=false,initial=false,active=true}
  }
  group.scale.setScalar(size);group.rotation.y=queue?-PI/2:0;
  if(queue)body.setRotation({x:0,y:-Math.SQRT1_2,z:0,w:Math.SQRT1_2},true);
- let p={body,collider,group,queue,initial,seated,active,r,hh,grabbed:false,dropped:false,wasBoarded:initial,stable:false,balance:true,origin:V(x,y,z),id:passengers.length+1};
+ let p={body,collider,group,arms,queue,initial,seated,active,r,hh,grabbed:false,dropped:false,wasBoarded:initial,stable:false,balance:true,origin:V(x,y,z),id:passengers.length+1};
  group.traverse(o=>{o.userData.person=p});
  body.lockRotations(true,true);body.setEnabled(active);group.visible=active;
  passengers.push(p);peopleByCollider.set(collider.handle,p);return p
@@ -173,6 +190,7 @@ const reactions={
  grab:['欸！放我下來！','我自己會走啦！','抓錯人了吧？','我的包包！'],
  push:['借過要講啦！','欸，踩到我了！','別再擠了啦！','誰的手肘啊？','我臉貼窗了啦！'],
  hard:['靠！擠屁啊！','你趕著投胎喔！','撞三小啦！','有沒有長眼睛啊！','搞什麼鬼啊！'],
+ slip:['抓不住啦！','手要斷了啦！','快拉我一把！'],
  fall:['讓我站起來啦！','誰來扶我一下？','哎唷，我的腰！']
 };
 let bubble=null, nextTalk=0;
@@ -220,7 +238,7 @@ function checkPush(p){
  if(peak>.32)complain(victim,peak>1.6?'hard':'push');
 }
 function regainBalance(p){
- if(p.balance||p.grabbed||p.dropped)return;
+ if(p.swinging||p.balance||p.grabbed||p.dropped)return;
  if(p.rest>0){p.rest--;return}
  if(p.body.isSleeping())return;
  const up=V(0,1,0).applyQuaternion(p.group.quaternion);
@@ -240,7 +258,44 @@ function regainBalance(p){
  const a=p.body.angvel();
  p.body.setAngvel({x:a.x*.35+axis.x,y:a.y*.92,z:a.z*.35+axis.z},true);
 }
+const fillButton=$('#fillTest');
+let settling=0;
+function fillTest(){
+ if(phase!=='load'||held||settling)return;
+ touchMenu(false);endLesson(false);
+ if(roofHidden)toggleRoof();
+ let available=LIMIT-passengers.filter(p=>p.active).length;
+ const added=[];
+ // Check upright clearance against the live world and the new bodies, which
+ // Rapier's spatial queries won't see until the next simulation step.
+ const shape=new RAPIER.Capsule(.675,.265);
+ function place(x,y,z){
+  if(available<=0||added.some(p=>Math.hypot(p.x-x,p.z-z)<.54&&Math.abs(p.y-y)<1.9))return;
+  if(world.intersectionWithShape({x,y:y+.95,z},{x:0,y:0,z:0,w:1},shape))return;
+  const p=createPerson(x,y,z);
+  p.group.position.copy(p.origin);
+  added.push({x,y,z});available--;
+ }
+ for(let i=-6;i<=6;i++)place(i*.555,FLOOR,0);
+ for(const side of [-1,1])for(const x of [2.775,3.33]){
+  for(const z of [-1.1,-.55,.55,1.1])place(x*side,FLOOR,z);
+ }
+ const deck=ROOF+.24;
+ for(const side of [-1,1]){
+  for(const x of [2.68,3.32])for(let j=-2;j<=2;j++)place(side*x,deck,j*.56);
+  for(const x of [1.4,2])for(const z of [-.56,0,.56])place(side*x,deck+.68,z);
+  for(const x of [-1.12,-.56,0,.56,1.12])place(x,deck+.44,side*1.17);
+  for(const x of [-1.84,1.84])place(x,deck,side*1.13);
+ }
+ for(const x of [-.62,0,.62])for(const z of [-.6,0,.6])place(x,deck,z);
+ if(!added.length){toast('沒有可補的空位');return}
+ settling=12;
+ fillButton.disabled=UI.depart.disabled=true;
+ toast('已補入 '+added.length+' 人，站穩後即可發車');
+}
+fillButton.onclick=fillTest;
 function setup(){
+ settling=0;
  camera.fov=42;camera.updateProjectionMatrix();
  if(ride){scene.remove(ride,mountain);ride=null}
  endLesson(false);
@@ -268,6 +323,7 @@ function toggleRoof(){if(phase==='intro')return;roofHidden=!roofHidden;if(stage=
  // Rendering only. Roof colliders are never toggled.
  updateControls();toast(roofHidden?'車廂透視：頂棚碰撞仍然存在':'已恢復頂棚顯示');}
 function updateControls(){
+ fillButton.disabled=phase!=='load'||!!settling;
  $('#touchRoof').setAttribute('aria-pressed',String(roofHidden));
  $('#touchRoof').textContent=roofHidden?'復原頂棚':'透視';
  $('#touchRoof').disabled=phase==='intro';
@@ -285,7 +341,7 @@ function touchMenu(open){
 function setView(type){
  selectedView=type;
  touchMenu(false);
- const target=V(0,1.3,1.25),positions={iso:V(8,12,19),top:V(0,20,.01),right:V(0,7,18),left:V(0,7,-18),front:V(17,8,0),back:V(-17,8,0)};
+ const target=V(0,1.3,1.25),positions={iso:phase==='drive'?V(15,10,14):V(8,12,19),top:V(0,20,.01),right:V(0,7,18),left:V(0,7,-18),front:V(17,8,0),back:V(-17,8,0)};
  controls.target.copy(target);camera.position.copy(positions[type]);if(mobile.matches){
   // Keep both ends of the bus and the queue visible on narrow screens.
   const offset=camera.position.sub(target);
@@ -367,6 +423,7 @@ function pointerUp(e){if(held){release(e);return}if(press&&press.id===e.pointerI
 // Once a rider is lost, follow the road in route coordinates, away from the
 // bus-local station floor. Keep forward momentum and tumble over the guardrail.
 function leaveBus(p,t){
+ letGo(p);
  const r=route[rideTick],v=p.body.linvel();
  const side=Math.sign(t.z)||Math.sign(r.az)||1;
  p.dropped=true;
@@ -394,6 +451,204 @@ function tumble(p){
  g.rotateX(f.spin*dt);g.rotateZ(2.4*dt);
  if(f.height < -19){p.active=false;g.visible=false;g.removeFromParent()}
 }
+const handles=[];
+let peakLoad=0,slips=0;
+function releaseHand(a){
+ if(!a.grip)return;
+ if(a.grip.joint)world.removeImpulseJoint(a.grip.joint,true);
+ a.arm.position.copy(a.origin);a.arm.quaternion.copy(a.rotation);a.arm.scale.y=1;
+ a.hand.position.copy(a.rest);
+ if(a.grip.other)a.grip.other.heldBy=null;
+ else a.grip.handle.release(a.owner);
+ a.grip=null;
+ a.owner.retry=rideTick+24+a.owner.id%17;
+}
+function letGo(p){
+ for(const a of p.arms)releaseHand(a);
+ if(p.heldBy)releaseHand(p.heldBy);
+}
+function reach(p){
+ const current=p.arms.find(a=>a.grip);
+ if(current&&(!current.grip.other||(p.swinging&&p.supported)))return;
+ p.retry=rideTick+12+p.id%6;
+ const here=p.group.position,roof=here.y>ROOF+.20;
+ // Allow a last reach just outside the edge, but never through the ceiling.
+
+ if(!roof&&!inCabin(here)&&(here.y<FLOOR+.18||Math.abs(here.z)>HALF_Z+.48||Math.abs(here.x)>HALF_X+.48))return;
+ // Compare both hands first, then commit only the best reachable target.
+ let best=Infinity,choice=null;
+ for(const arm of p.arms){
+  const shoulder=arm.shoulder.clone().multiplyScalar(p.group.scale.x).applyQuaternion(p.group.quaternion).add(here);
+  function consider(rail,handle,other){
+   const [start,end]=rail;
+   const along=end.clone().sub(start);
+   const t=clamp(shoulder.clone().sub(start).dot(along)/along.lengthSq(),0,1);
+   const point=start.clone().lerp(end,t);
+   const d=shoulder.distanceTo(point);
+   if(d<.08||d>.81)return;
+   const score=d+(other ? .22 : 0);
+   if(score<best){best=score;choice={arm,point,handle,other,rail,t}}
+  }
+  for(const h of handles){
+   if(h.roof!==roof||h.full)continue;
+   for(const rail of h.rails)consider(rail,h,null);
+  }
+  if(!current)for(const q of drivingSet){
+   if(q===p||q.dropped||q.heldBy||roof!==(q.group.position.y>ROOF+.20))continue;
+   if(shoulder.distanceToSquared(q.group.position)>.81**2||dependsOn(q,p))continue;
+   const side=shoulder.clone().sub(q.group.position).applyQuaternion(q.group.quaternion.clone().invert()).z<0?-1:1;
+   const top=V(0,q.seated ? .07 : .41,side*.18).multiplyScalar(q.group.scale.x);
+   const start=top.clone().applyQuaternion(q.group.quaternion).add(q.group.position);
+   consider([start,start.clone().lerp(q.group.position,.45)],null,q);
+  }
+ }
+ if(!choice)return;
+ if(choice.handle&&!choice.handle.reserve(p))return;
+ if(current)releaseHand(current);
+ const {arm,point,handle,other}=choice;
+ arm.owner=p;
+ if(other)other.heldBy=arm;
+ let rail=choice.rail,t=choice.t;
+ if(other){
+  const start=point.clone().sub(other.group.position).applyQuaternion(other.group.quaternion.clone().invert());
+  const side=Math.sign(start.z);
+  rail=[start,...(other.seated?[V(0,-.46,side*.12),V(.36,-.48,side*.12),V(.36,-.86,side*.12)]:[V(0,-.79,side*.11)]).map(v=>v.multiplyScalar(other.group.scale.x))];
+  t=0;
+ }
+ arm.grip={point,handle,other,rail,t,local:rail[0].clone().lerp(rail[1],t),offset:here.clone().sub(point),load:0};
+}
+// A rope joint goes slack when the elbow bends. Rapier transmits the pull
+// back through each shoulder while leaving the chain free to swing.
+let busAnchor;
+function swingChains(riders,r){
+ for(const p of riders)p.swinging=false;
+ for(const root of riders){
+  const grip=root.arms.find(a=>a.grip)?.grip;
+  if(!grip?.handle||grip.handle.kind==='seat')continue;
+  const footing=6+(root.id%4)*1.5; // Stagger loss of footing across chains.
+  if(!grip.joint&&(!root.heldBy||Math.abs(r.az)<footing))continue;
+  const roof=grip.handle.roof;
+  for(let p=root;p;p=p.heldBy?.owner){
+   const arm=p.arms.find(a=>a.grip),g=arm.grip;
+   p.swinging=true;
+   if(!g.joint){
+    const shoulder=arm.shoulder.clone().multiplyScalar(p.group.scale.x);
+    const rope=RAPIER.JointData.rope((g.other ? .86 : .72)*p.group.scale.x,shoulder,g.local);
+    g.joint=world.createImpulseJoint(rope,p.body,g.other?.body??busAnchor,true);
+   }
+   // Lift feet clear of the deck during a hard turn, then let gravity
+   // drop the outer links below their pivot once they clear the edge.
+   const pos=p.group.position,v=p.body.linvel();
+   const pull=clamp((Math.abs(r.az)-4)/7,0,1);
+   const edge=clamp((HALF_Z+.55-Math.abs(pos.z))/.65,0,1);
+   const height=roof?ROOF+1.65:2.05;
+   const lift=edge*pull*clamp(11+(height-pos.y)*42-v.y*7,0,36);
+   p.body.addForce({x:0,y:lift*p.body.mass(),z:r.az*pull*.65*p.body.mass()},true);
+   const up=V(0,1,0).applyQuaternion(p.group.quaternion);
+   const target=V(0,1,-r.az*.065).normalize();
+   const spin=up.cross(target).multiplyScalar(7).addScaledVector(p.body.angvel(),.36);
+   p.body.setAngvel(spin,true);
+  }
+ }
+}
+function syncGrip(g){
+ g.point.copy(g.local);
+ if(g.other)g.point.applyQuaternion(g.other.group.quaternion).add(g.other.group.position);
+}
+function slideGrip(p,g,r){
+ const stress=clamp((Math.abs(r.az)-4)/10,0,1);
+ const {rail,other}=g;
+ const i=Math.min(Math.floor(g.t),rail.length-2);
+ const tangent=rail[i+1].clone().sub(rail[i]);
+ const length=tangent.length();
+ let speed=0;
+ if(other){
+  // Slip down the clothes under tension, with stops at the ankles.
+  if(g.joint&&p.supported)speed=stress*(1.4+Math.min(g.load,2));
+ }else{
+  const pull=p.group.position.clone().sub(g.point).multiplyScalar(10);
+  pull.add(V(r.ax,-5+r.ay*.3,r.az));
+  speed=stress*clamp(pull.dot(tangent)/length*.21,-3,3);
+ }
+ g.t=clamp(g.t+speed/(length*HZ),0,rail.length-1);
+ const j=Math.min(Math.floor(g.t),rail.length-2);
+ g.local.copy(rail[j]).lerp(rail[j+1],g.t-j);
+ if(g.joint&&speed)g.joint.setAnchor2(g.local);
+ syncGrip(g);
+}
+function solveHands(r){
+ const riders=[];
+ for(const p of drivingSet){
+  if(p.dropped)continue;
+  riders.push(p);
+  if(rideTick>=(p.retry||0))reach(p);
+ }
+ const fixed=resolveGrips(riders,r.sway,a=>{
+  slips++;complain(a.owner,'slip');releaseHand(a);
+ });
+ peakLoad=Math.max(0,...fixed.values());
+ swingChains(riders,r);
+ for(const p of riders){
+  const hands=p.arms.filter(a=>a.grip);
+  for(const {grip:g} of hands){
+   const other=g.other;
+   peakLoad=Math.max(peakLoad,g.load);
+   slideGrip(p,g,r);
+   if(g.joint)continue;
+   const velocity=V().copy(p.body.linvel());
+   if(other)velocity.sub(other.body.linvel());
+   // Compliant hold around the initial relative pose, with equal opposite
+   // reaction on another rider. Unanchored groups have no external support.
+   const force=g.point.clone().add(g.offset).sub(p.group.position)
+    .multiplyScalar(340).addScaledVector(velocity,-24)
+    .multiplyScalar(p.body.mass());
+   p.body.addForce(force,true);
+   if(other)other.body.addForce(force.negate(),true);
+  }
+ }
+}
+function brace(p,r,vertical){
+ const v=p.body.linvel(),up=V(0,1,0).applyQuaternion(p.group.quaternion);
+ const stress=Math.min(1,Math.abs(r.az)/24+Math.abs(vertical)/70+Math.abs(v.z)*.15+Math.max(0,1-up.y));
+ p.effort=(p.effort||0)+(stress-(p.effort||0))*.13;
+ // A standing rider can brace with their feet only while in contact.
+ if(!p.swinging&&!p.seated&&up.y>.55&&Math.abs(v.y)<1.6){
+  let contact=false;
+  world.contactPairsWith(p.collider,c=>{if(busColliders.has(c.handle))contact=true});
+  if(contact){
+   const strength=(2+(p.id*13%9)*1.65)*up.y;
+   const push=clamp(-r.az*.76-v.z*4,-strength,strength);
+   p.body.addForce({x:0,y:0,z:p.body.mass()*push},true);
+  }
+ }
+}
+function poseGrip(p){
+ if(p.dropped)return;
+ const effort=p.effort||0;
+ for(const a of p.arms){
+  const g=a.grip;
+  const {arm,hand,shoulder}=a;
+  if(!g){
+   const side=Math.sign(shoulder.z);
+   const swing=Math.sin(rideTick*.19+p.id*2+side);
+   const angle=effort*(1.55+.55*swing);
+   const dir=V(.48*Math.sin(angle),-Math.cos(angle),side*.88*Math.sin(angle)).normalize();
+   arm.quaternion.setFromUnitVectors(V(0,-1,0),dir);
+   arm.position.copy(shoulder).addScaledVector(dir,.29);
+   hand.position.copy(shoulder).addScaledVector(dir,.62);
+   continue;
+  }
+  syncGrip(g);
+  const dir=g.point.clone().sub(p.group.position).applyQuaternion(p.group.quaternion.clone().invert())
+   .divideScalar(p.group.scale.x).sub(shoulder);
+  const len=clamp(dir.length(),.12,.96);
+  dir.normalize();
+  arm.quaternion.setFromUnitVectors(V(0,-1,0),dir);
+  arm.scale.y=len/.58;
+  arm.position.copy(shoulder).addScaledVector(dir,len*.5);
+  hand.position.copy(shoulder).addScaledVector(dir,len);
+ }
+}
 function physicsStep(){
  if(held){let p=held.p,t=currentPos(p);let v=held.target.clone().sub(t).multiplyScalar(11).clampLength(0,8.8);
  p.body.setLinvel({x:v.x,y:v.y+.35,z:v.z},true);
@@ -410,7 +665,9 @@ function physicsStep(){
   const vertical=clamp(ay+pitchForce*p.body.translation().x,-30,27);
   p.body.resetForces(true);
   p.body.addForce({x:ax*mass,y:vertical*mass,z:az*mass},true);
+  brace(p,route[rideTick],vertical);
  }
+ solveHands(route[rideTick]);
  }
  world.step();
  for(let p of passengers){if(!p.active)continue;
@@ -422,7 +679,7 @@ function physicsStep(){
   if(Math.hypot(v.x,v.z)>1.4)checkPush(p);
  }
  regainBalance(p);
- if(phase==='drive'&&drivingSet.has(p)&&
+ if(phase==='drive'&&drivingSet.has(p)&&!p.supported&&
     (((Math.abs(t.z)>HALF_Z+.75||Math.abs(t.x)>HALF_X+1)&&t.y<1.25)||t.y<.5)){
   leaveBus(p,t);continue;
  }
@@ -432,6 +689,8 @@ function physicsStep(){
  // Hide roof riders from selection and view in cabin mode ONLY, not physics.
  p.group.visible=p.active&&!(roofHidden&&onTop(t));
  }
+ if(settling&&!--settling){updateControls();updateHUD()}
+ if(phase==='drive')for(const p of drivingSet)poseGrip(p);
  if(held){let t=currentPos(held.p);grabMarker.position.set(t.x,Math.max(.03,t.y-held.p.hh-held.p.r-.02),t.z);grabMarker.scale.setScalar(1.06+Math.sin(performance.now()*.009)*.08)}
 }
 function supportedPassengers(){
@@ -453,17 +712,19 @@ function supportedPassengers(){
 }
 let lastHUD=0;
 function updateHUD(){let counts=phase==='intro'?{inside:passengers.filter(p=>p.active&&p.initial).length,roof:0,total:passengers.filter(p=>p.active&&p.initial).length}:supportedPassengers();
- if(phase==='drive'||phase==='result'){counts.inside=0;counts.roof=0;counts.set=new Set([...drivingSet].filter(p=>!p.dropped&&(inCabin(p.body.translation())||onTop(p.body.translation()))));for(let p of counts.set){if(inCabin(p.body.translation()))counts.inside++;else counts.roof++}counts.total=counts.inside+counts.roof}
+ if(phase==='drive'||phase==='result'){counts.inside=0;counts.roof=0;counts.set=new Set([...drivingSet].filter(p=>!p.dropped&&(p.supported||inCabin(p.body.translation())||onTop(p.body.translation()))));for(let p of counts.set){if(inCabin(p.body.translation()))counts.inside++;else counts.roof++}counts.total=counts.inside+counts.roof}
  if(phase==='load')checkLesson(counts);
+ UI.roofCount.previousElementSibling.textContent=(phase==='drive'||phase==='result')?'車頂及懸掛':'車頂上';
  lastCounts=counts;UI.count.textContent=counts.total;UI.inside.textContent=counts.inside;UI.roofCount.textContent=counts.roof;let pct=Math.round(counts.total/CAPACITY*100);UI.rate.textContent=pct+'%';UI.meter.style.width=Math.min(pct,100)+'%';UI.meter.style.background=pct>100?'#fbc951':'#42d9ba';
  UI.waiting.textContent=passengers.filter(p=>p.queue&&p.active).length;
- if(phase==='load'){UI.depart.disabled=counts.total===0;UI.runText.textContent='車門／車窗上車中';UI.departure.textContent=passengers.filter(p=>p.active).length>=LIMIT?'已達本次測試的實例保護上限。':'整理車廂，挑戰更高的到站人數。'}
+ if(phase==='load'){UI.depart.disabled=!!settling||counts.total===0;UI.runText.textContent='車門／車窗上車中';UI.departure.textContent=passengers.filter(p=>p.active).length>=LIMIT?'已達本次測試的實例保護上限。':'整理車廂，挑戰更高的到站人數。'}
 }
 function depart(){
+ if(settling)return;
  touchMenu(false);
  if(phase!=='load')return;if(held)release(null,false);let counts=supportedPassengers();if(!counts.total){toast('請至少讓一名乘客穩定上車');return}
  endLesson();
- departure=counts.total;drivingSet=counts.set;phase='drive';phaseTime=0;UI.stage.textContent='前往山林公園站';UI.depart.disabled=true;UI.depart.textContent='行駛中…';UI.runTitle.textContent='行駛中';UI.runText.textContent='出發 '+departure+' 人';UI.departure.textContent='山路挑戰 · 連續髮夾彎';UI.tip.innerHTML='<b>穩定性測試</b><p>連續 8 彎、19 處起伏。前後輪輪流彈跳，小心乘客從門口飛出去！</p>';updateControls();
+ departure=counts.total;drivingSet=counts.set;phase='drive';phaseTime=0;UI.stage.textContent='前往山林公園站';UI.depart.disabled=true;UI.depart.textContent='行駛中…';UI.runTitle.textContent='行駛中';UI.runText.textContent='出發 '+departure+' 人';UI.departure.textContent='山路挑戰 · 連續髮夾彎';UI.tip.innerHTML='<b>穩定性測試</b><p>前兩彎暖身，後續逐彎加強。乘客會伸手穩住身體，最後髮夾彎甩力達 100%。</p>';updateControls();
  // Remove waiting and other people who weren't counted at departure from the active vehicle simulation.
  for(let p of passengers){if(!drivingSet.has(p)){p.body.setEnabled(false);p.active=false;p.group.visible=false}}
  if(roofHidden)toggleRoof();setView('iso');startMountain();toast('🚍 發車！出發人數 '+departure);
@@ -471,20 +732,18 @@ function depart(){
 // Sample the route at the physics rate. +X is forward, +Z is the door side.
 const TRIP=19, HZ=60;
 const bends=[
- [1.65,3.05,60,'右急彎'],
- [3.18,4.91,-95,'左急彎'],
- [5.06,6.87,115,'上坡右彎'],
- [7.02,9.34,-150,'左髮夾彎'],
- [9.51,11.8,145,'右髮夾彎'],
- [11.93,13.69,-110,'下坡左彎'],
- [13.82,15.45,100,'下坡急右彎'],
- [15.58,17.12,-80,'最後左彎']
+ [1.65,3.05,24,'暖身右彎'],
+ [3.18,4.91,-46,'緩左彎'],
+ [5.06,6.87,65,'上坡右彎'],
+ [7.02,9.34,-102,'上坡左彎'],
+ [9.51,11.8,121,'右急彎'],
+ [11.93,13.69,-130,'下坡左彎'],
+ [13.82,15.45,149,'下坡急右彎'],
+ [15.58,17.12,-175,'最後髮夾彎']
 ];
 const speeds=[
- [0,0],[1.9,22],[2.96,24],[3.82,20.5],[4.94,24],[5.97,20],
- [6.88,23],[7.85,17.8],[8.64,17.8],[9.42,21.5],[10.36,18],
- [11.16,18],[11.86,23],[12.72,20],[13.76,25],[14.58,21],
- [15.52,26],[16.4,22],[17,21],[TRIP,0]
+ [0,0],[1.9,10],[3.18,13],[5.06,15],[7.02,17],
+ [9.51,19],[11.93,20],[13.82,21],[15.58,24],[16.45,26],[17.12,23],[TRIP,0]
 ];
 let mountain,ride,rideTick=0;
 // Each feature is centred on the distance reached at the indicated second.
@@ -497,7 +756,7 @@ const roughSpots=[
 ];
 const axle=2.55;
 function suspension(path){
- const features=roughSpots.map(([t,h,w])=>[path[Math.round(t*HZ)].dist,h,w]);
+ const features=roughSpots.map(([t,h,w])=>[path[Math.round(t*HZ)].dist,h*clamp((t-1)/13,.08,1),w]);
  function profile(distance){
   let y=0;
   for(const [center,h,width] of features){
@@ -531,12 +790,12 @@ function routeSamples(){
  for(let i=0;i<=TRIP*HZ;i++){
   const t=i/HZ,k=speeds.findIndex(([end],j)=>j>0&&t<=end);
   const [a,v0]=speeds[k-1],[b,v1]=speeds[k];
-  const v=v0+(v1-v0)*(t-a)/(b-a);
+  const v=1.25*(v0+(v1-v0)*(t-a)/(b-a));
   let yaw=0,label=t<1.65?'爬坡加速':t>=17.12?'進站急煞':'出彎加速';
   for(const [start,end,degrees,name] of bends){
-   if(t>=start-.2&&t<start)label='接'+name;
+   if(!yaw&&t>=start-.12&&t<start)label='接'+name;
    if(t<start||t>end)continue;
-   const edge=.32;
+   const edge=.43;
    const u=Math.min(1,(t-start)/edge,(end-t)/edge);
    yaw=degrees*PI/180*(.5-.5*Math.cos(PI*u))/(end-start-edge);
    label=(bends.findIndex(b=>b[0]===start)+1)+'/8 '+name;
@@ -546,11 +805,27 @@ function routeSamples(){
   heading+=yaw/HZ;dist+=step;
   x+=Math.cos(heading)*step;z+=Math.sin(heading)*step;y+=step*grade;
 
-  path.push({x,y,z,heading,dist,v,grade,label,
-   ax:-(v-speed)*HZ-9.81*grade,az:-17*Math.tanh(v*yaw/17),ay:0});
+  path.push({x,y,z,heading,dist,v,grade,label,turn:Math.abs(v*yaw),
+   ax:-(v-speed)*HZ-9.81*grade,az:-v*yaw,ay:0});
   speed=v;
  }
  suspension(path);
+ // Ease into each bend. Keep physical side force and grip load on the same scale.
+ const peaks=[.12,.23,.35,.47,.59,.72,.86,1];
+ for(const r of path){
+  r.ax*=.32+.68*clamp(r.dist/220,0,1);
+  r.sway=Math.min(.16,Math.hypot(r.ax,r.ay*.35)/100);
+ }
+ bends.forEach(([start,end],index)=>{
+  const section=path.slice(Math.ceil(start*HZ),Math.floor(end*HZ)+1);
+  const top=Math.max(...section.map(r=>r.turn));
+  const demands=section.map(r=>Math.hypot(r.turn,r.ax*.4,r.ay*.26));
+  const maxDemand=Math.max(...demands);
+  section.forEach((r,i)=>{
+   r.az=r.az/top*27*peaks[index];
+   r.sway=Math.max(r.sway,peaks[index]*demands[i]/maxDemand);
+  });
+ });
  return path;
 }
 const route=routeSamples();
@@ -614,24 +889,25 @@ function buildMountain(){
  return root;
 }
 function startMountain(){
+ busAnchor=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
  land.visible=false;
  mountain??=buildMountain();
  scene.add(mountain);
  ride=new THREE.Group();scene.add(ride);ride.add(bus);
  for(const p of drivingSet)ride.add(p.group);
- rideTick=0;
+ rideTick=0;peakLoad=0;slips=0;
  updateHUD();showMountain();
 }
 function showMountain(){
  const r=route[rideTick];
- camera.fov=42+5*(r.v/26)**2;
+ camera.fov=42+5*(r.v/32.5)**2;
  camera.updateProjectionMatrix();
  mountain.rotation.y=r.heading;
  mountain.position.set(-r.x,-r.y,-r.z).applyQuaternion(mountain.quaternion);
  for(const g of mountain.userData.sections)g.visible=Math.hypot(g.position.x-r.x,g.position.z-r.z)<52;
  ride.position.y=r.lift;
  ride.rotation.z=Math.atan(r.grade)-r.ax*.004+r.pitch;
- ride.rotation.x=r.az*.009;
+ ride.rotation.x=r.az*.007;
  for(const wheel of wheels){
   const x=wheel.position.x;
   const road=x>0?r.front:r.rear;
@@ -641,7 +917,10 @@ function showMountain(){
  UI.stage.textContent=r.label+' · '+Math.round(r.v*3.6)+' km/h';
  UI.progress.style.width=100*rideTick/(TRIP*HZ)+'%';
  UI.runText.textContent='出發 '+departure+' 人 · 剩餘 '+lastCounts.total+' 人';
- UI.departure.textContent='山路挑戰 · '+r.label;
+ const sway=Math.round(r.sway*100)+'%';
+ UI.departure.textContent='甩力 '+sway+'　最大負荷 '+peakLoad.toFixed(2)+' / '+LIMIT_PER_GRIP+'　鬆手 '+slips+' 次';
+ if(mobile.matches)UI.stage.textContent+=' · 甩力 '+sway;
+
 }
 
 function finish(){phase='result';phaseTime=0;updateHUD();arrived=lastCounts.total;UI.departure.textContent='山路挑戰完成';UI.stage.textContent='山林公園站 · 抵達';UI.runTitle.textContent='山林公園站';UI.runText.textContent='成功抵達 '+arrived+' 人';UI.depart.textContent='已抵達';UI.departure.textContent='本次挑戰完成！';UI.progress.style.width='100%';showResult()}
@@ -757,7 +1036,7 @@ function help(){
  ['調整視角','右鍵拖曳旋轉，中鍵拖曳平移，滾輪縮放，按 C 重置。']
  ];
  rows.push(['門窗與走道','前後門常開。打開車窗後可橫放乘客送入。'+(touch?'點「透視」':'按 R')+'可整理走道，頂棚仍會擋人。'],
- ['車頂與山路','先從車外把人升到 5 公尺以上，再移到車頂，放在冷氣機之間。連續 8 彎會把人甩向彎道外側，到站人數越多越好。']);
+ ['單手抓握','車內只能抓黃色門框握把和椅背，車頂只能抓冷氣機和管道。每次只能用一隻手抓一處，承受全部負荷。每人同時只能被一人抓住，拉力會沿人鏈傳遞。每張椅背限 1 人直接抓握。每扇門框、每台冷氣和每條管道各限 '+MAX_HOLDERS+' 人直接抓握。同一物件合計最多承受 '+LIMIT_PER_GRIP+' 人份的最大甩力。'],['車頂與山路','先從車外把人升到 5 公尺以上，再移到車頂，放在冷氣機之間。抓力不足會被甩向彎道外側，到站人數越多越好。']);
  const canPractice=phase==='load';
  showModal('<h2>操作教學</h2><p>20 席已滿，每多載一人增加 5%。</p>'+
   (canPractice?'<button class="primary" id="practice">跟著練習上車</button>':'')+
