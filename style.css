@@ -104,3 +104,6 @@
  #game[data-lesson] .wait-panel,#game[data-lesson] .breakdown{display:none}
  #lesson{bottom:90px}
 }
+
+#fillTest{color:#ffda78;border-color:#efc15899;font-size:14px;font-weight:800}
+@media(max-width:340px){.top-actions{gap:2px}.small{width:36px}.count-panel{gap:4px;padding:0 5px}}
