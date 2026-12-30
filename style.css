@@ -64,7 +64,6 @@
 #skipLesson{padding:6px 10px;color:#c4d7d8;background:transparent;border:none}
 #lessonTitle{font-size:19px}
 #lessonText{font-size:14px;margin:4px 0 0;line-height:1.5;color:#d2ebea}
-#beginLesson{width:100%;min-height:42px;margin-top:10px;background:#faca50;color:#142e39}
 #lessonRing{position:absolute;pointer-events:none;width:44px;height:44px;border:3px solid #ffdc56;border-radius:50%;box-shadow:0 0 0 2px #463410aa,inset 0 0 0 1px #463410aa,0 0 0 7px #ffd24144;transform:translate(-50%,-50%)}
 [data-lesson="3"] :is(#roof,#touchRoof),[data-lesson="4"] #depart{outline:3px solid #ffdf70;outline-offset:2px}
 #game[data-lesson] .hint,#game[data-lesson] .tip{display:none}
@@ -106,3 +105,34 @@
 }
 
 @media(max-width:340px){.top-actions{gap:2px}.small{width:36px}.count-panel{gap:4px;padding:0 5px}}
+
+/* Route title screen */
+#game.home > :not(#cover,#scene,#modal),#game:not(.home) #cover{display:none!important}
+#cover{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:5vw 6vw;color:#fff9e8;background:linear-gradient(90deg,#06212cf7,#092936c9 29%,transparent 65%);overflow:auto}
+.cover-copy{font-weight:800}
+.line-name,.cover-actions{display:flex;align-items:center;gap:12px}
+.line-name{font-size:clamp(12px,1.2vw,19px);color:#def8f0}
+.line-name b{background:#53e6bc;color:#092f36;border-radius:6px;padding:.2em .62em;font:bold 1.2em monospace}
+.line-name i{width:3.8em;height:2px;background:#73ddc1;position:relative}
+.line-name i:after,.line-name i:before{content:'';position:absolute;background:#73ddc1;width:7px;height:7px;top:-2px;border-radius:50%}
+.line-name i:before{left:0}.line-name i:after{right:0}
+#cover h2{font-size:min(7.45vw,15vh);line-height:1.12;letter-spacing:-.055em;font-weight:1000;transform:skew(-7deg) rotate(-3deg);margin:.32em 0 .14em;text-shadow:0 .065em #092430,0 .09em #092430;white-space:nowrap}
+#cover h2 span{color:#ffd052}
+.english{font:italic 1000 min(2.4vw,5vh)/1 Arial,sans-serif;letter-spacing:.15em;color:#63f1ce;transform:rotate(-3deg);margin-left:.25em}
+.cover-copy p{margin:clamp(20px,5vh,56px) 0 0;font-size:clamp(13px,1.33vw,22px);text-shadow:0 2px 4px #06212c}
+.cover-actions{margin-top:4vh}
+#cover button{padding:0 1.45em;min-height:clamp(46px,8vh,74px);font-size:clamp(16px,1.55vw,25px);font-weight:900;border-radius:14px;background:#0c303bf2;border:2px solid #b5efe2;color:white;box-shadow:0 5px #071d28}
+#cover #startGame{color:#132e37;background:#ffd052;border-color:#ffdf84;box-shadow:0 5px #bd721b,0 10px 24px #06192355}
+#startGame:enabled:before{content:'▶';font-size:.8em;margin-right:.65em}
+#cover button:hover{filter:brightness(1.1);transform:translateY(-2px)}
+#cover button:active{transform:translateY(3px)}
+@media(max-aspect-ratio: 1/1){
+ #cover{align-items:center;justify-content:space-between;padding:max(5vh,env(safe-area-inset-top)) 0 max(6vh,env(safe-area-inset-bottom));text-align:center;background:linear-gradient(#061f2ef5,transparent 42%,transparent 65%,#061f2efa)}
+ .line-name{justify-content:center}
+ #cover h2{font-size:min(15vw,10vh)}
+ .english{font-size:min(5vw,3.4vh)}
+ .cover-copy p{font-size:min(3.8vw,2.4vh);margin-top:2.4vh}
+ .cover-actions{gap:10px}
+ #cover button{padding:0 1em;font-size:clamp(14px,4vw,21px)}
+}
+@media(max-height:460px) and (orientation:landscape){#cover{padding:2vh 4vw}#cover button{padding:0 1em;font-size:14px}.cover-copy p{margin-top:14px;font-size:12px}}
