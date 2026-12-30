@@ -259,9 +259,10 @@ function regainBalance(p){
  p.body.setAngvel({x:a.x*.35+axis.x,y:a.y*.92,z:a.z*.35+axis.z},true);
 }
 function setup(){
+ practicePending=false;
  camera.fov=42;camera.updateProjectionMatrix();
  if(ride){scene.remove(ride,mountain);ride=null}
- endLesson(false);
+ endLesson();
  if(held)release(null,false);press=null;
  silence();nextTalk=0;
  if(world)world.free();world=new RAPIER.World({x:0,y:-9.81,z:0});world.timestep=1/60;
@@ -327,7 +328,7 @@ function inCabin(t){return Math.abs(t.x)<HALF_X-.13&&Math.abs(t.z)<HALF_Z-.12&&t
 function onTop(t){return Math.abs(t.x)<HALF_X+0.17&&Math.abs(t.z)<HALF_Z+.17&&t.y>ROOF+.20&&t.y<12}
 function pointerTarget(y){plane.constant=-y;return ray.ray.intersectPlane(plane,hit)?hit.clone():null}
 function startGrab(p,e){if(phase!=='load'||!p.active||p.dropped)return;
- if(stage===0)endLesson();
+
  if((stage===1||stage===2)&&!p.initial){
   trainee=p;showLesson(2);
  }
@@ -937,24 +938,16 @@ function bindTouch(canvas){
  canvas.addEventListener('lostpointercapture',e=>release(e,false));
  window.addEventListener('blur',()=>{press=null;release(null,false)});
 }
-const guideKey='bus-overload-tutorial-1';
 const lesson=$('#lesson'),ring=$('#lessonRing');
-let stage=-1,trainee=null,seenGuide=false;
-try{seenGuide=localStorage.getItem(guideKey)==='done'}catch{}
-function endLesson(remember=true){
- if(stage<0)return;
+let stage=-1,trainee=null,practicePending=false;
+function endLesson(){
  stage=-1;trainee=null;lesson.hidden=ring.hidden=true;
  $('#game').removeAttribute('data-lesson');
- if(remember){
-  seenGuide=true;
-  try{localStorage.setItem(guideKey,'done')}catch{}
- }
 }
 function showLesson(n){
  stage=n;
  const touch=mobile.matches;
  const steps=[
-  ['多載一位乘客','車上已有 20 人坐著、40 人站著。試著再塞一人，讓他平安抵達下一站。'],
   ['抓住候車乘客',touch?'用一根手指按住黃圈裡的人，先別放開。':'用滑鼠左鍵按住黃圈裡的人，先別放開。'],
   ['從車門拖進去','拖到黃圈，等乘客進到車內再放手。前後門都能進。'],
   ['看看車廂裡面',touch?'上車成功！點下方「透視」，看看走道還有多少空間。':'上車成功！按 R 或點「車廂透視」，看看走道還有多少空間。'],
@@ -962,10 +955,9 @@ function showLesson(n){
  ];
  lesson.hidden=false;
  $('#game').dataset.lesson=n;
- $('#lessonStep').textContent=n?'操作教學　'+n+' / 4':'新手教學';
- $('#lessonTitle').textContent=steps[n][0];
- $('#lessonText').textContent=steps[n][1];
- $('#beginLesson').hidden=n!==0;
+ $('#lessonStep').textContent='操作教學　'+n+' / 4';
+ $('#lessonTitle').textContent=steps[n-1][0];
+ $('#lessonText').textContent=steps[n-1][1];
  $('#skipLesson').textContent=n===4?'結束':'跳過';
  ring.hidden=true;
 }
@@ -975,7 +967,6 @@ function beginLesson(){
  if(roofHidden)toggleRoof();
  setView('top');trainee=null;showLesson(1);
 }
-$('#beginLesson').onclick=beginLesson;
 $('#skipLesson').onclick=()=>endLesson();
 function checkLesson(counts){
  if(stage!==2||held||!trainee)return;
@@ -1017,11 +1008,11 @@ function help(){
  ];
  rows.push(['門窗與走道','前後門常開。打開車窗後可橫放乘客送入。'+(touch?'點「透視」':'按 R')+'可整理走道，頂棚仍會擋人。'],
  ['單手抓握','車內只能抓黃色門框握把和椅背，車頂只能抓冷氣機和管道。每次只能用一隻手抓一處，承受全部負荷。每人同時只能被一人抓住，拉力會沿人鏈傳遞。每張椅背限 1 人直接抓握。每扇門框、每台冷氣和每條管道各限 '+MAX_HOLDERS+' 人直接抓握。同一物件合計最多承受 '+LIMIT_PER_GRIP+' 人份的最大甩力。'],['車頂與山路','先從車外把人升到 5 公尺以上，再移到車頂，放在冷氣機之間。抓力不足會被甩向彎道外側，到站人數越多越好。']);
- const canPractice=phase==='load';
+ 
  showModal('<h2>操作教學</h2><p>開局 60 人（300%），每多載一人增加 5 個百分點。</p>'+
-  (canPractice?'<button class="primary" id="practice">跟著練習上車</button>':'')+
-  '<div class="manual">'+rows.map(([title,body])=>'<h3>'+title+'</h3><p>'+body+'</p>').join('')+'</div><button class="secondary" id="gotIt">返回遊戲</button>');
- if(canPractice)$('#practice').onclick=beginLesson;
+  '<button class="primary" id="practice">跟著練習上車</button>'+
+  '<div class="manual">'+rows.map(([title,body])=>'<h3>'+title+'</h3><p>'+body+'</p>').join('')+'</div><button class="secondary" id="gotIt">返回首頁</button>');
+ $('#practice').onclick=()=>startGame(true);
  $('#gotIt').onclick=()=>UI.modal.hidden=true;
 }
 
@@ -1060,6 +1051,38 @@ class CanvasProjectionRenderer{
  ctx.globalAlpha=1;
  }
 }
+function drawCover(){
+ const portrait=innerWidth<=innerHeight;
+ const distance=portrait?Math.max(14,11/camera.aspect):Math.max(11.8,19/camera.aspect);
+ camera.position.copy(V(.75,.36,1).setLength(distance)).add(V(0,2.75,0));
+ camera.lookAt(0,2.75,0);
+ camera.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.195,portrait?-innerHeight*.067:0,innerWidth,innerHeight);
+ renderer.render(scene,camera);
+}
+function showCover(){
+ setup();
+ phase='home';controls.enabled=false;bus.position.x=0;
+ for(const p of passengers){
+  p.group.visible=p.initial;
+  if(p.initial){p.group.position.copy(p.origin);drivingSet.add(p)}
+ }
+ for(const [x,z,base] of [[-2.9,.7,0],[-2.9,-.45,0],[-1.6,.5,.68],[0,0,0],[.7,.05,0],[1.55,.48,.68],[2.9,.72,0]]){
+  const p=createPerson(x,ROOF+.24+base,z);
+  p.group.position.copy(p.origin);p.group.rotation.z=x*.08;
+  p.effort=1;poseGrip(p);drivingSet.add(p);
+ }
+ startMountain();rideTick=495;showMountain();drawCover();
+ $('#startGame').textContent='開始遊戲';
+ $('#startGame').disabled=$('#help').disabled=false;
+ $('#startGame').onclick=()=>startGame(false);
+}
+function startGame(practice){
+ if(phase!=='home')return;
+
+ $('#game').classList.remove('home');
+ camera.clearViewOffset();controls.enabled=true;
+ setup();practicePending=practice;last=performance.now();requestAnimationFrame(frame);
+}
 async function init(){
  await RAPIER.init();
  scene=new THREE.Scene();scene.background=new THREE.Color(0xb6d9db);scene.fog=new THREE.Fog(0xb6d9db,47,115);
@@ -1070,17 +1093,25 @@ async function init(){
  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.15;controls.minDistance=6;controls.maxDistance=54;controls.maxPolarAngle=PI/2-.035;controls.minPolarAngle=.02;controls.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.ROTATE};controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN};controls.zoomSpeed=.8;
  grabMarker=new THREE.Mesh(new THREE.RingGeometry(.31,.4,24),new THREE.MeshBasicMaterial({color:0x52ffbc,side:THREE.DoubleSide,depthTest:false,transparent:true,opacity:.85}));grabMarker.rotation.x=-PI/2;grabMarker.renderOrder=999;grabMarker.visible=false;scene.add(grabMarker);
  const canvas=renderer.domElement;canvas.style.cursor='grab';canvas.addEventListener('contextmenu',e=>e.preventDefault());bindTouch(canvas);canvas.addEventListener('pointermove',moveHeld);canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',e=>{press=null;release(e,false)});canvas.addEventListener('wheel',e=>{if(held){e.preventDefault();e.stopImmediatePropagation();heightChange(held.height-e.deltaY*.004)}},{passive:false,capture:true});
- UI.height.addEventListener('input',e=>heightChange(Number(e.target.value)));UI.roof.onclick=toggleRoof;for(let i=0;i<2;i++){$('#windows'+i).onclick=()=>toggleWindows(i)}document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));UI.depart.onclick=depart;$('#restart').onclick=setup;$('#help').onclick=help;$('#closeModal').onclick=()=>UI.modal.hidden=true;UI.modal.addEventListener('click',e=>{if(e.target===UI.modal)UI.modal.hidden=true});
- window.addEventListener('keydown',e=>{if(!UI.modal.hidden||e.target.matches('input,select'))return;if(held&&e.key.toLowerCase()==='q')tiltHeld();if(held&&e.key.toLowerCase()==='w')heightChange(held.height+.25);if(held&&e.key.toLowerCase()==='s')heightChange(held.height-.25);if(e.key.toLowerCase()==='r')toggleRoof();if(e.key.toLowerCase()==='c')setView('iso');if(e.key==='Escape')release(null,false)});
+ UI.height.addEventListener('input',e=>heightChange(Number(e.target.value)));UI.roof.onclick=toggleRoof;for(let i=0;i<2;i++){$('#windows'+i).onclick=()=>toggleWindows(i)}document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));UI.depart.onclick=depart;$('#restart').onclick=setup;$('#help').onclick=help;
+ $('#homeButton').onclick=()=>{
+  showModal('<h2>返回首頁？</h2><p>這一局的進度會清除。</p><button class="primary" id="confirmHome">返回首頁</button><button class="secondary" id="resume">繼續遊戲</button>');
+  $('#confirmHome').onclick=()=>location.reload();
+  $('#resume').onclick=()=>UI.modal.hidden=true;
+ };$('#closeModal').onclick=()=>UI.modal.hidden=true;UI.modal.addEventListener('click',e=>{if(e.target===UI.modal)UI.modal.hidden=true});
+ window.addEventListener('keydown',e=>{if(phase==='home'||!UI.modal.hidden||e.target.matches('input,select'))return;if(held&&e.key.toLowerCase()==='q')tiltHeld();if(held&&e.key.toLowerCase()==='w')heightChange(held.height+.25);if(held&&e.key.toLowerCase()==='s')heightChange(held.height-.25);if(e.key.toLowerCase()==='r')toggleRoof();if(e.key.toLowerCase()==='c')setView('iso');if(e.key==='Escape')release(null,false)});
  let wasMobile=mobile.matches,portrait=innerWidth<innerHeight;
  window.addEventListener('resize',()=>{
  const rotated=portrait!==(innerWidth<innerHeight);
  portrait=innerWidth<innerHeight;
+ if(phase==='home'){
+  camera.aspect=innerWidth/innerHeight;renderer.setSize(innerWidth,innerHeight);drawCover();return;
+ }
  if(wasMobile!==mobile.matches||rotated&&mobile.matches){
   release(null,false);setView(selectedView);if(stage>=0)showLesson(stage);wasMobile=mobile.matches;
  }
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
- setup();last=performance.now();requestAnimationFrame(frame)
+ showCover()
 }
 let refillClock=0;
 function frame(now){
@@ -1089,7 +1120,7 @@ function frame(now){
  if(phase==='intro'){
  let t=clamp(phaseTime/1.55,0,1);bus.position.x=-21*(1-t)**2;
  if(phaseTime<1.55)for(let wheel of wheels)wheel.rotation.z-=dt*6;
- else {UI.stage.textContent='乘客自動上車';UI.msg.innerHTML='乘客上車中<small>初始載客量 300%</small>';let n=Math.floor((phaseTime-1.55)*50);let inits=passengers.filter(p=>p.initial);for(let i=0;i<Math.min(n,inits.length);i++){if(!inits[i].active)activatePerson(inits[i])}if(phaseTime>2.95){phase='load';phaseTime=0;UI.stage.textContent='自由塞人階段';UI.msg.hidden=true;UI.depart.disabled=false;updateControls();if(!seenGuide)showLesson(0);else toast(mobile.matches?'單指拖人 · 滑空白處旋轉 · 雙指縮放':'開始！從開啟的車門拖入乘客');}}
+ else {UI.stage.textContent='乘客自動上車';UI.msg.innerHTML='乘客上車中<small>初始載客量 300%</small>';let n=Math.floor((phaseTime-1.55)*50);let inits=passengers.filter(p=>p.initial);for(let i=0;i<Math.min(n,inits.length);i++){if(!inits[i].active)activatePerson(inits[i])}if(phaseTime>2.95){phase='load';phaseTime=0;UI.stage.textContent='自由塞人階段';UI.msg.hidden=true;UI.depart.disabled=false;updateControls();if(practicePending){practicePending=false;beginLesson()}else toast(mobile.matches?'單指拖人 · 滑空白處旋轉 · 雙指縮放':'開始！從開啟的車門拖入乘客');}}
  }
  while(accumulator>=1/60){if(phase!=='result')physicsStep();accumulator-=1/60}
  if(phase==='load'){refillClock+=dt;if(refillClock>.25){refillClock=0;refill()}}
@@ -1101,4 +1132,4 @@ function frame(now){
  }
  controls.update();renderer.render(scene,camera);drawSpeech(now);drawLesson();requestAnimationFrame(frame)
 }
-init().catch(e=>{console.error(e);UI.msg.hidden=false;UI.msg.innerHTML='無法啟動 3D 遊戲<small>請使用支援 WebGL 的瀏覽器重新整理</small>'});
+init().catch(e=>{console.error(e);$('#game').classList.remove('home');UI.msg.hidden=false;UI.msg.innerHTML='無法啟動 3D 遊戲<small>請使用支援 WebGL 的瀏覽器重新整理</small>'});

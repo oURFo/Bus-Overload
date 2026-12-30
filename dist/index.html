@@ -6,11 +6,23 @@
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<main id="game">
+<main id="game" class="home">
+  <section id="cover" aria-label="遊戲首頁">
+    <div class="cover-copy">
+      <div class="line-name"><b>08</b> 中央站 <i></i> 山林公園站</div>
+      <h2>公車<span>塞塞樂</span></h2>
+      <div class="english">BUS OVERLOAD</div>
+      <p>車上已有 60 人，你能帶幾人抵達終點？</p>
+    </div>
+    <div class="cover-actions">
+      <button id="startGame" disabled>載入中…</button>
+      <button id="help" disabled>操作教學</button>
+    </div>
+  </section>
   <div id="scene" aria-label="3D 公車遊戲場景"></div>
   <header>
     <div class="brand"><div class="brand-logo">B<span>!</span></div><div><h1>公車塞塞樂</h1><p>BUS OVERLOAD <span>·</span> 測試版 0.1</p></div></div>
-    <div class="top-actions"><button id="help" class="small" title="操作教學" aria-label="操作教學">? <span>教學</span></button><button id="restart" class="small" title="重新開始">↻ <span>重來</span></button></div>
+    <div class="top-actions"><button id="homeButton" class="small" aria-label="回首頁">⌂ <span>首頁</span></button><button id="restart" class="small" title="重新開始">↻ <span>重來</span></button></div>
   </header>
   <div id="statusbar">
     <span class="stage" id="stage">公車進站中</span><span class="route">01 中央站 <span>··········</span> 02 山林公園站</span>
@@ -66,7 +78,7 @@
   <section id="lesson" class="panel" aria-label="操作教學" hidden>
     <div class="lesson-head"><b id="lessonStep"></b><button id="skipLesson">跳過</button></div>
     <div aria-live="polite"><strong id="lessonTitle"></strong><p id="lessonText"></p></div>
-    <button id="beginLesson">開始練習</button>
+    
   </section>
   <div id="lessonRing" aria-hidden="true" hidden></div>
   <div id="toast" role="status"></div>
